@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Interviewer — Sign In</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    /* ── Auth-specific styles ── */
+    .auth-wrapper {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .auth-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-md);
+      padding: 40px;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .auth-card h1 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .auth-card .subtitle {
+      font-size: 13px;
+      color: var(--text-sub);
+      margin-bottom: 28px;
+    }
+
+    /* Tabs */
+    .auth-tabs {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      margin-bottom: 24px;
+      background: var(--bg);
+    }
+
+    .auth-tab {
+      flex: 1;
+      text-align: center;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+
+    .auth-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    /* Fields */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .field-group label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-sub);
+    }
+
+    .field-group input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13.5px;
+      color: var(--text);
+      background: var(--bg);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .field-group input:focus {
+      border-color: var(--text);
+      background: var(--surface);
+    }
+
+    .field-group input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Submit btn */
+    .btn-auth {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn-auth:hover { opacity: 0.85; }
+    .btn-auth:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Alert */
+    .auth-alert {
+      display: none;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .auth-alert.error {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid #FECACA;
+    }
+
+    .auth-alert.success {
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid #A7F3D0;
+    }
+
+    /* Divider */
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 18px 0;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .auth-divider::before,
+    .auth-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* Footer note */
+    .auth-footer-note {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .auth-footer-note a {
+      color: var(--text);
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    /* Password strength */
+    .pwd-strength {
+      display: none;
+      margin-top: 6px;
+    }
+    .pwd-strength-bar {
+      height: 3px;
+      border-radius: 2px;
+      background: var(--border);
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .pwd-strength-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.3s ease, background 0.3s ease;
+      width: 0%;
+    }
+    .pwd-strength-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+<div class="auth-wrapper">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="logo"><span>AI</span>Interviewer</div>
+    <span class="badge">Auth</span>
+  </header>
+
+  <div class="auth-body">
+    <div class="auth-card">
+
+      <h1 id="auth-title">Welcome back</h1>
+      <p class="subtitle" id="auth-subtitle">Sign in to continue your interview practice.</p>
+
+      <!-- Tabs -->
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="tab-login" onclick="switchTab('login')">Sign In</div>
+        <div class="auth-tab" id="tab-register" onclick="switchTab('register')">Create Account</div>
+      </div>
+
+      <!-- Alert -->
+      <div class="auth-alert" id="auth-alert"></div>
+
+      <!-- LOGIN FORM -->
+      <div id="form-login">
+        <div class="field-group">
+          <label>Email</label>
+          <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div class="field-group">
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"
+                 onkeydown="if(event.key==='Enter') submitLogin()">
+        </div>
+        <button class="btn-auth" id="btn-login" onclick="submitLogin()">Sign In →</button>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div id="form-register" style="display:none">
+        <div class="field-group">
+          <label>Full Name</label>
+          <input type="text" id="reg-name" placeholder="Jane Smith" autocomplete="name">
+        </div>
+        <div class="field-group">
+          <label>Email</label>
+          <input type="email" id="reg-email" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div class="field-group">
+          <label>Password</label>
+          <input type="password" id="reg-password" placeholder="Min. 6 characters"
+                 autocomplete="new-password" oninput="checkStrength(this.value)"
+                 onkeydown="if(event.key==='Enter') submitRegister()">
+          <div class="pwd-strength" id="pwd-strength">
+            <div class="pwd-strength-bar">
+              <div class="pwd-strength-fill" id="pwd-fill"></div>
+            </div>
+            <span class="pwd-strength-label" id="pwd-label"></span>
+          </div>
+        </div>
+        <button class="btn-auth" id="btn-register" onclick="submitRegister()">Create Account →</button>
+      </div>
+
+      <div class="auth-footer-note" id="footer-note">
+        Don't have an account? <a onclick="switchTab('register')">Sign up free</a>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Tab switching ────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('tab-login').classList.toggle('active', isLogin);
+  document.getElementById('tab-register').classList.toggle('active', !isLogin);
+  document.getElementById('form-login').style.display = isLogin ? 'block' : 'none';
+  document.getElementById('form-register').style.display = isLogin ? 'none' : 'block';
+  document.getElementById('auth-title').textContent = isLogin ? 'Welcome back' : 'Create your account';
+  document.getElementById('auth-subtitle').textContent = isLogin
+    ? 'Sign in to continue your interview practice.'
+    : 'Join AI Interviewer and start practising today.';
+  document.getElementById('footer-note').innerHTML = isLogin
+    ? 'Don\'t have an account? <a onclick="switchTab(\'register\')">Sign up free</a>'
+    : 'Already have an account? <a onclick="switchTab(\'login\')">Sign in</a>';
+  clearAlert();
+}
+
+// ── Alert helpers ────────────────────────────────────────────────────────────
+function showAlert(msg, type = 'error') {
+  const el = document.getElementById('auth-alert');
+  el.textContent = msg;
+  el.className = 'auth-alert ' + type;
+  el.style.display = 'block';
+}
+
+function clearAlert() {
+  const el = document.getElementById('auth-alert');
+  el.style.display = 'none';
+}
+
+// ── Password strength ────────────────────────────────────────────────────────
+function checkStrength(val) {
+  const wrap = document.getElementById('pwd-strength');
+  const fill = document.getElementById('pwd-fill');
+  const label = document.getElementById('pwd-label');
+
+  if (!val) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+
+  let score = 0;
+  if (val.length >= 6) score++;
+  if (val.length >= 10) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+
+  const levels = [
+    { pct: '20%', color: '#ef4444', text: 'Very weak' },
+    { pct: '40%', color: '#f59e0b', text: 'Weak' },
+    { pct: '60%', color: '#f59e0b', text: 'Fair' },
+    { pct: '80%', color: '#10b981', text: 'Strong' },
+    { pct: '100%', color: '#059669', text: 'Very strong' },
+  ];
+  const lvl = levels[Math.min(score, 4)];
+  fill.style.width = lvl.pct;
+  fill.style.background = lvl.color;
+  label.textContent = lvl.text;
+}
+
+// ── Login ────────────────────────────────────────────────────────────────────
+async function submitLogin() {
+  clearAlert();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+
+  if (!email || !password) { showAlert('Please fill in all fields.'); return; }
+
+  const btn = document.getElementById('btn-login');
+  btn.disabled = true;
+  btn.textContent = 'Signing in…';
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showAlert(data.error || 'Login failed.');
+    } else {
+      showAlert('Welcome back, ' + data.name + '! Redirecting…', 'success');
+      setTimeout(() => { window.location.href = '/'; }, 800);
+    }
+  } catch (e) {
+    showAlert('Network error. Please try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sign In →';
+  }
+}
+
+// ── Register ─────────────────────────────────────────────────────────────────
+async function submitRegister() {
+  clearAlert();
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+
+  if (!name || !email || !password) { showAlert('Please fill in all fields.'); return; }
+  if (password.length < 6) { showAlert('Password must be at least 6 characters.'); return; }
+
+  const btn = document.getElementById('btn-register');
+  btn.disabled = true;
+  btn.textContent = 'Creating account…';
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ name, email, password })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showAlert(data.error || 'Registration failed.');
+    } else {
+      showAlert('Account created! Redirecting…', 'success');
+      setTimeout(() => { window.location.href = '/'; }, 900);
+    }
+  } catch (e) {
+    showAlert('Network error. Please try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create Account →';
+  }
+}
+</script>
+</body>
+</html>

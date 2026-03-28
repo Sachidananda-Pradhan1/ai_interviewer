@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Interviewer — Session</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body onload="init()">
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="logo"><span>AI</span>Interviewer</div>
+  <span class="badge" id="sessionRole">Loading…</span>
+</header>
+
+<!-- 3-COLUMN DASHBOARD -->
+<div class="interview-layout">
+
+  <!-- LEFT: Camera -->
+  <aside class="panel-camera">
+    <p class="panel-label">Camera</p>
+
+    <div class="video-wrap">
+      <video id="video" autoplay muted></video>
+      <div class="video-badge"><span class="live-dot"></span> LIVE</div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-item">
+        <span class="stat-key">Emotion</span>
+        <span class="stat-val" id="emotion">—</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-key">Confidence</span>
+        <span class="stat-val" id="confidence">—</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: Question + Answer -->
+  <main class="panel-main">
+
+    <div class="question-header">
+      <p class="panel-label">Current Question</p>
+      <span class="q-badge" id="questionCount">Q1</span>
+    </div>
+
+    <div class="question-card" id="question">Loading question…</div>
+
+    <div>
+      <p class="answer-label">Your Answer</p>
+      <div class="answer-card">
+        <textarea id="answer" placeholder="Type your answer here, or use the mic to speak…"></textarea>
+        <div class="answer-actions">
+          <button class="btn btn-ghost" onclick="startMic()">🎤 Speak</button>
+          <div class="spacer"></div>
+          <button class="btn btn-ghost" onclick="nextQuestion()">Next →</button>
+          <button class="btn btn-primary" onclick="submitAnswer()" id="submitBtn">Submit</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RIGHT: Feedback -->
+  <aside class="panel-feedback">
+    <p class="panel-label">Evaluation</p>
+
+    <div class="feedback-empty" id="feedbackEmpty">
+      <span class="empty-icon">📋</span>
+      <span>Submit your answer to receive<br>detailed feedback here.</span>
+    </div>
+
+    <div id="feedback"></div>
+  </aside>
+
+</div>
+
+<script>
+let recognition;
+let askedQuestions = [];
+let questionNumber = 1;
+
+function init() {
+  const jd = localStorage.getItem("jd") || "Interview Session";
+  document.getElementById("sessionRole").innerText = jd.length > 40 ? jd.slice(0, 40) + "…" : jd;
+  startCamera();
+  setupMic();
+  getQuestion();
+}
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    document.getElementById("video").srcObject = stream;
+  } catch { console.warn("Camera not available."); }
+}
+
+function setupMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  recognition = new SR();
+  recognition.lang = "en-US";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.onresult = e => {
+    document.getElementById("answer").value = e.results[0][0].transcript;
+  };
+  recognition.onerror = e => console.error("Speech error:", e.error);
+}
+
+function startMic() {
+  if (!recognition) { alert("Speech recognition not supported in your browser."); return; }
+  recognition.start();
+}
+
+function speak(text) {
+  window.speechSynthesis.cancel();
+  const s = new SpeechSynthesisUtterance(text);
+  s.lang = "en-US"; s.rate = 1;
+  window.speechSynthesis.speak(s);
+}
+
+async function getQuestion() {
+  document.getElementById("question").innerText = "Loading question…";
+  document.getElementById("questionCount").innerText = `Q${questionNumber}`;
+  clearFeedback();
+
+  const jd = localStorage.getItem("jd") || "Data Scientist";
+  const resumeData = localStorage.getItem("resumeData");
+  const resumeName = localStorage.getItem("resumeName") || "";
+
+  try {
+    let res;
+    if (resumeData && resumeName.endsWith(".pdf")) {
+      const blob = await (await fetch(resumeData)).blob();
+      const formData = new FormData();
+      formData.append("role", jd);
+      formData.append("resume", blob, resumeName);
+      res = await fetch("/api/question", { method: "POST", body: formData });
+    } else {
+      res = await fetch("/api/question", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: jd, asked_questions: askedQuestions })
+      });
+    }
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      document.getElementById("question").innerText = "Error: " + (err.error || "Failed to load.");
+      return;
+    }
+
+    const data = await res.json();
+    const question = data.question;
+    if (!question) {
+      document.getElementById("question").innerText = "Could not generate a question. Try again.";
+      return;
+    }
+
+    askedQuestions.push(question);
+    document.getElementById("question").innerText = question;
+    speak(question);
+
+  } catch (err) {
+    document.getElementById("question").innerText = "Network error. Is the server running?";
+    console.error(err);
+  }
+}
+
+function nextQuestion() {
+  questionNumber++;
+  document.getElementById("answer").value = "";
+  getQuestion();
+}
+
+function clearFeedback() {
+  document.getElementById("feedback").innerHTML = "";
+  document.getElementById("feedbackEmpty").style.display = "flex";
+}
+
+function renderFeedback(text) {
+  const feedbackEl = document.getElementById("feedback");
+  document.getElementById("feedbackEmpty").style.display = "none";
+  feedbackEl.innerHTML = "";
+
+  // Score
+  const scoreMatch = text.match(/Score:\s*(\d+)\s*\/\s*10/i);
+  if (scoreMatch) {
+    const score = parseInt(scoreMatch[1]);
+    const cls = score >= 7 ? "high" : score >= 5 ? "mid" : "low";
+    const card = document.createElement("div");
+    card.className = "feedback-score-card";
+    card.innerHTML = `
+      <div>
+        <div class="score-label">Score</div>
+        <div class="score-bar-wrap" style="width:100px">
+          <div class="score-bar ${cls}" style="width:${score*10}%"></div>
+        </div>
+      </div>
+      <div class="score-value ${cls}">${score}<span style="font-size:14px;font-weight:400;color:var(--text-muted)">/10</span></div>
+    `;
+    feedbackEl.appendChild(card);
+  }
+
+  // Strengths
+  const strengthsMatch = text.match(/Strengths:([\s\S]*?)(?=Weaknesses:|Suggestion:|$)/i);
+  if (strengthsMatch) {
+    const items = strengthsMatch[1].trim().split("\n").map(l => l.replace(/^[-•]\s*/, "").trim()).filter(Boolean);
+    if (items.length) {
+      const sec = document.createElement("div");
+      sec.className = "feedback-section";
+      sec.innerHTML = `<div class="feedback-section-title green">✓ Strengths</div>
+        <ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
+      feedbackEl.appendChild(sec);
+    }
+  }
+
+  // Weaknesses
+  const weaknessesMatch = text.match(/Weaknesses:([\s\S]*?)(?=Suggestion:|$)/i);
+  if (weaknessesMatch) {
+    const items = weaknessesMatch[1].trim().split("\n").map(l => l.replace(/^[-•]\s*/, "").trim()).filter(Boolean);
+    if (items.length) {
+      const sec = document.createElement("div");
+      sec.className = "feedback-section";
+      sec.innerHTML = `<div class="feedback-section-title amber">△ Weaknesses</div>
+        <ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
+      feedbackEl.appendChild(sec);
+    }
+  }
+
+  // Suggestion
+  const suggestionMatch = text.match(/Suggestion:([\s\S]*?)$/i);
+  if (suggestionMatch) {
+    const tip = suggestionMatch[1].trim();
+    if (tip) {
+      const div = document.createElement("div");
+      div.className = "suggestion-card";
+      div.innerHTML = `<strong>Tip</strong>${tip}`;
+      feedbackEl.appendChild(div);
+    }
+  }
+
+  // Fallback
+  if (!feedbackEl.children.length) {
+    feedbackEl.innerText = text;
+  }
+}
+
+async function submitAnswer() {
+  const question = document.getElementById("question").innerText;
+  const answer = document.getElementById("answer").value.trim();
+
+  if (!answer) { alert("Please provide an answer before submitting."); return; }
+
+  const invalid = ["Loading question", "Could not generate", "Error:", "Network error"];
+  if (invalid.some(s => question.startsWith(s))) {
+    alert("Please wait for the question to load."); return;
+  }
+
+  const submitBtn = document.getElementById("submitBtn");
+  submitBtn.disabled = true;
+  submitBtn.innerText = "Evaluating…";
+
+  document.getElementById("feedbackEmpty").style.display = "none";
+  document.getElementById("feedback").innerHTML = `
+    <div class="feedback-loading">
+      <div class="spinner"></div> Evaluating your answer…
+    </div>`;
+
+  try {
+    const res = await fetch("/api/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, answer })
+    });
+    const data = await res.json();
+    renderFeedback(data.feedback || "No feedback received.");
+  } catch (err) {
+    document.getElementById("feedback").innerText = "Network error. Could not get feedback.";
+    console.error(err);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerText = "Submit";
+  }
+}
+</script>
+</body>
+</html>
